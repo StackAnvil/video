@@ -25,10 +25,9 @@ const request: ElevenLabsRequest = {
   timeoutSeconds: 5,
   rejected: (status) => `Eleven Music returned ${status}`,
 };
-const failure = (env: Record<string, string>, input = request) =>
-  Effect.runPromise(Effect.flip(elevenLabs(input).pipe(withEnv(env)))).then(
-    (error) => error.message,
-  );
+const failure = async (env: Record<string, string>, input = request) =>
+  (await Effect.runPromise(Effect.flip(elevenLabs(input).pipe(withEnv(env)))))
+    .message;
 
 afterEach(() => {
   spyOn(globalThis, "fetch").mockRestore();

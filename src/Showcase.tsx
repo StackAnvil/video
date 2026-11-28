@@ -72,21 +72,21 @@ export function Showcase({ production, captions, draft, edition }: VideoProps) {
         <Audio
           src={staticFile(production.music.file)}
           volume={(f) => {
-            const duck = entries.reduce((gain, { scene, start }) => {
-              const voice = production.voices[scene.id];
-              if (voice === undefined) return gain;
-              const from = start + VOICE_DELAY;
-              const end = from + voice.duration * FPS;
-              return Math.min(
-                gain,
-                interpolate(
+            const duck = Math.min(
+              0.27,
+              ...entries.map(({ scene, start }) => {
+                const voice = production.voices[scene.id];
+                if (voice === undefined) return 0.27;
+                const from = start + VOICE_DELAY;
+                const end = from + voice.duration * FPS;
+                return interpolate(
                   f,
                   [from - 15, from, end, end + 24],
                   [0.27, 0.14, 0.14, 0.27],
                   { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
-                ),
-              );
-            }, 0.27);
+                );
+              }),
+            );
             return (
               interpolate(
                 f,

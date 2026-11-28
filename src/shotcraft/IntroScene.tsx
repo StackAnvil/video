@@ -3,6 +3,7 @@ import { AbsoluteFill, useVideoConfig } from "remotion";
 import { BlurTitle } from "../components/shotcraft/BlurTitle";
 import { shotcraftTheme as theme } from "../components/shotcraft/theme";
 import { SamplerMark } from "./BrandMark";
+
 export function IntroScene() {
   const { width, height } = useVideoConfig();
   const portrait = height > width;

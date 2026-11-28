@@ -5,8 +5,8 @@ import { Effect } from "effect";
 import { emptyProduction } from "../src/production";
 import { decodeProduction, run } from "./io";
 
-const failure = <A>(effect: Effect.Effect<A, { message: string }>) =>
-  Effect.runPromise(Effect.flip(effect)).then((error) => error.message);
+const failure = async <A>(effect: Effect.Effect<A, { message: string }>) =>
+  (await Effect.runPromise(Effect.flip(effect))).message;
 
 describe("process helpers", () => {
   test("run returns trimmed stdout", async () => {
