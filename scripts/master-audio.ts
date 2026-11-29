@@ -27,7 +27,7 @@ export const masterAudio = Effect.fnUntraced(function* (path: string) {
   const [stderr, code] = yield* io("Audio loudness analysis", () =>
     Promise.all([new Response(analysis.stderr).text(), analysis.exited]),
   );
-  const report = stderr.match(/\{[^{}]+\}/u)?.[0];
+  const report = /\{[^{}]+\}/u.exec(stderr)?.[0];
   if (code !== 0 || report === undefined)
     return yield* fail("Audio loudness analysis failed");
   const measured = yield* decode(
