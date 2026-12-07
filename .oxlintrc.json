@@ -424,6 +424,7 @@
     // Duplicates typescript/require-await.
     "eslint/require-await": "off",
     // Conflicts with the prefer-nullish-coalescing setup.
-    "typescript/strict-boolean-expressions": "off"
+    "typescript/strict-boolean-expressions": "off",
+    "effecttsgo/promise-race-in-effect": "error"
   }
 }
