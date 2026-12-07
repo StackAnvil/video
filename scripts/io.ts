@@ -92,13 +92,11 @@ const ProductionManifest = Schema.Struct({
       provenance: Schema.String,
       recordedAt: Schema.String,
       focus: Schema.optionalKey(Focus),
-      portraitMenus: Schema.optionalKey(
-        Schema.mutable(
-          Schema.Array(
-            Schema.Struct({ from: Finite, to: Finite, focus: Focus }),
-          ),
-        ),
-      ),
+      portraitMenus: Schema.Struct({
+        from: Finite,
+        to: Finite,
+        focus: Focus,
+      }).pipe(Schema.Array, Schema.mutable, Schema.optionalKey),
     }),
   ),
   voices: Schema.Record(
@@ -106,7 +104,7 @@ const ProductionManifest = Schema.Struct({
     Schema.Struct({
       ...Asset,
       text: Schema.String,
-      captions: Schema.mutable(Schema.Array(Caption)),
+      captions: Caption.pipe(Schema.Array, Schema.mutable),
     }),
   ),
   music: Schema.optionalKey(

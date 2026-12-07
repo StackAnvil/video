@@ -25,15 +25,18 @@ import {
 } from "./io";
 
 const Alignment = Schema.Struct({
-  characters: Schema.mutable(Schema.Array(Schema.String)),
-  character_start_times_seconds: Schema.mutable(Schema.Array(Schema.Finite)),
-  character_end_times_seconds: Schema.mutable(Schema.Array(Schema.Finite)),
+  characters: Schema.String.pipe(Schema.Array, Schema.mutable),
+  character_start_times_seconds: Schema.Finite.pipe(
+    Schema.Array,
+    Schema.mutable,
+  ),
+  character_end_times_seconds: Schema.Finite.pipe(Schema.Array, Schema.mutable),
 });
 /** The parts of the text-to-dialogue response that the production uses. */
 const Dialogue = Schema.Struct({
   audio_base64: Schema.String,
-  normalized_alignment: Schema.optional(Schema.NullOr(Alignment)),
-  alignment: Schema.optional(Schema.NullOr(Alignment)),
+  normalized_alignment: Alignment.pipe(Schema.NullOr, Schema.optional),
+  alignment: Alignment.pipe(Schema.NullOr, Schema.optional),
 });
 const CachedDialogue = Schema.Struct({
   signature: Schema.String,

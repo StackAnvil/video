@@ -26,7 +26,7 @@ const request: ElevenLabsRequest = {
   rejected: (status) => `Eleven Music returned ${status}`,
 };
 const failure = async (env: Record<string, string>, input = request) =>
-  (await Effect.runPromise(Effect.flip(elevenLabs(input).pipe(withEnv(env)))))
+  (await elevenLabs(input).pipe(withEnv(env), Effect.flip, Effect.runPromise))
     .message;
 
 afterEach(() => {

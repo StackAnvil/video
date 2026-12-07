@@ -19,8 +19,9 @@ export const setting = (name: string, fallback: string) =>
 
 const apiKey = (purpose: string) =>
   Effect.gen(function* () {
-    const key = yield* configuration(
-      Config.option(Config.Redacted("ELEVENLABS_API_KEY")),
+    const key = yield* Config.Redacted("ELEVENLABS_API_KEY").pipe(
+      Config.option,
+      configuration,
     );
     if (Option.isNone(key) || Redacted.value(key.value) === "")
       return yield* fail(`Set ELEVENLABS_API_KEY to generate ${purpose}`);
