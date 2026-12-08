@@ -73,7 +73,7 @@ export const voiceover = Effect.fnUntraced(function* (
   );
   if (selected.length === 0) return yield* fail("Unknown narration scene");
   for (const scene of selected) {
-    const signature = encodeJson({
+    const signature = yield* encodeJson({
       text: scene.narration,
       style,
       voiceId,
@@ -85,22 +85,26 @@ export const voiceover = Effect.fnUntraced(function* (
     const cached = yield* cachedDialogue(cache, signature);
     const result = Option.isSome(cached)
       ? yield* decode(Dialogue, `Narration cache for ${scene.id}`)(cached.value)
-      : yield* elevenLabs({
-          path: "text-to-dialogue/with-timestamps?output_format=mp3_44100_128",
-          body: encodeJson({
-            inputs: [
-              {
-                voice_id: voiceId,
-                text: `${style === "calm" ? "[warmly]" : "[excited]"} ${scene.narration} [long pause]`,
-              },
-            ],
-            model_id: "eleven_v4",
-            language_code: "en",
-          }),
-          purpose: "narration",
-          timeoutSeconds: 120,
-          rejected: (status) => `ElevenLabs returned ${status} for ${scene.id}`,
+      : yield* encodeJson({
+          inputs: [
+            {
+              voice_id: voiceId,
+              text: `${style === "calm" ? "[warmly]" : "[excited]"} ${scene.narration} [long pause]`,
+            },
+          ],
+          model_id: "eleven_v4",
+          language_code: "en",
         }).pipe(
+          Effect.flatMap((body) =>
+            elevenLabs({
+              path: "text-to-dialogue/with-timestamps?output_format=mp3_44100_128",
+              body,
+              purpose: "narration",
+              timeoutSeconds: 120,
+              rejected: (status) =>
+                `ElevenLabs returned ${status} for ${scene.id}`,
+            }),
+          ),
           Effect.map(({ bytes }) => new TextDecoder().decode(bytes)),
           Effect.flatMap(
             decode(
@@ -109,7 +113,9 @@ export const voiceover = Effect.fnUntraced(function* (
             ),
           ),
           Effect.tap((fresh) =>
-            write(cache, encodeJson({ signature, result: fresh })),
+            encodeJson({ signature, result: fresh }).pipe(
+              Effect.flatMap((text) => write(cache, text)),
+            ),
           ),
         );
     const alignment = result.normalized_alignment ?? result.alignment;

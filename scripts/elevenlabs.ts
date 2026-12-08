@@ -1,4 +1,4 @@
-import { Config, Duration, Effect, Option, Redacted } from "effect";
+import { Config, Duration, Effect, Option, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { fail, reason, ToolError } from "./io";
@@ -59,7 +59,7 @@ export const elevenLabs = Effect.fnUntraced(function* (
     };
   }).pipe(
     Effect.mapError((cause) =>
-      cause instanceof ToolError
+      Schema.is(ToolError)(cause)
         ? cause
         : ToolError.make({
             message: `ElevenLabs ${request.purpose} request: ${reason(cause.cause ?? cause)}`,

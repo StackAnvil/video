@@ -8,7 +8,7 @@ import {
   renderStill,
   selectComposition,
 } from "@remotion/renderer";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Record } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import {
@@ -52,8 +52,8 @@ const verify = Effect.fnUntraced(function* (edition: Edition = "landscape") {
   const production = yield* load();
   const failures = readiness(production, edition);
   const assets = [
-    ...Object.values(production.clips),
-    ...Object.values(production.voices),
+    ...Record.values(production.clips),
+    ...Record.values(production.voices),
     ...(production.music !== undefined ? [production.music] : []),
   ];
   for (const asset of assets) {
@@ -165,10 +165,8 @@ const exportCaptionsAndMetadata = Effect.fnUntraced(function* (
   );
   yield* write(resolve(root, `out/${prefix}.srt`), subtitles(captions));
   yield* write(resolve(root, `out/${prefix}.vtt`), subtitles(captions, true));
-  yield* write(
-    resolve(root, `out/${prefix}.captions.json`),
-    encodeIndentedJson(captions),
-  );
+  const captionsJson = yield* encodeIndentedJson(captions);
+  yield* write(resolve(root, `out/${prefix}.captions.json`), captionsJson);
   const metadata = publishing[edition];
   const chapterText = chapters(production, edition)
     .map(
@@ -345,15 +343,14 @@ const program = Effect.gen(function* () {
   if (command === "studio") {
     yield* directory(".cache");
     const path = resolve(root, ".cache/studio-props.json");
-    yield* write(
-      path,
-      encodeJson({
-        production: yield* load(),
-        captions: true,
-        draft: true,
-        edition,
-      }),
-    );
+    const production = yield* load();
+    const props = yield* encodeJson({
+      production,
+      captions: true,
+      draft: true,
+      edition,
+    });
+    yield* write(path, props);
     const child = yield* spawn(
       [
         "bunx",

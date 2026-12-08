@@ -16,12 +16,19 @@ export class ToolError extends Schema.TaggedError<
   cause: Schema.optionalKey(Schema.Unknown),
 }) {}
 
-export const encodeJson = Schema.encodeSync(
+const encodeJsonText = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Unknown),
 );
-export const encodeIndentedJson = Schema.encodeSync(
+const encodeIndentedJsonText = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Unknown, { space: 2 }),
 );
+
+/** Encodes a value as JSON text. A value that JSON cannot represent is a defect. */
+export const encodeJson = (value: unknown) =>
+  encodeJsonText(value).pipe(Effect.orDie);
+/** Encodes a value as JSON text indented by two spaces. */
+export const encodeIndentedJson = (value: unknown) =>
+  encodeIndentedJsonText(value).pipe(Effect.orDie);
 
 export const reason = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause);
@@ -137,7 +144,8 @@ export const load = Effect.fnUntraced(function* () {
 });
 export const save = Effect.fnUntraced(function* (production: Production) {
   const temporary = `${manifest}.tmp`;
-  yield* write(temporary, `${encodeIndentedJson(production)}\n`);
+  const text = yield* encodeIndentedJson(production);
+  yield* write(temporary, `${text}\n`);
   yield* move(temporary, manifest);
 });
 export const hash = (path: string) =>

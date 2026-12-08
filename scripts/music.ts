@@ -119,7 +119,7 @@ const generatedMusic = Effect.fnUntraced(function* () {
   yield* directory("public/media/music");
   const metadata = resolve(root, ".cache/music/elevenlabs.json");
   const cache = resolve(root, ".cache/music/elevenlabs.mp3");
-  const signature = encodeJson(request);
+  const signature = yield* encodeJson(request);
   const cached =
     (yield* exists(cache)) && (yield* exists(metadata))
       ? yield* readJson(metadata).pipe(
@@ -136,10 +136,11 @@ const generatedMusic = Effect.fnUntraced(function* () {
       rejected: (status) => `Eleven Music returned ${status}`,
     });
     yield* write(cache, response.bytes);
-    yield* write(
-      metadata,
-      encodeJson({ signature, songId: response.headers.get("song-id") }),
-    );
+    const songMetadata = yield* encodeJson({
+      signature,
+      songId: response.headers.get("song-id"),
+    });
+    yield* write(metadata, songMetadata);
   }
   const file = "media/music/stackanvil-elevenlabs.wav";
   const path = resolve(root, "public", file);

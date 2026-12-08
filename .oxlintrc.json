@@ -61,6 +61,25 @@
       "rules": { "effecttsgo/unstable-api-usage": "off" }
     },
     {
+      // Tests may build promises directly to control async timing.
+      "files": ["**/*.test.ts"],
+      "rules": { "effecttsgo/new-promise": "off" }
+    },
+    {
+      // Tests and config files run at synchronous top-level boundaries. The Effect programs
+      // in scripts/ are the application here, so the rule stays on for them.
+      "files": ["**/*.test.ts", "*.config.ts"],
+      "rules": { "effecttsgo/schema-sync": "off" }
+    },
+    {
+      // AGENTS.md keeps src/ and the React compositions free of Effect.
+      "files": ["src/**"],
+      "rules": {
+        "effecttsgo/prefer-effect-number": "off",
+        "effecttsgo/prefer-effect-record": "off"
+      }
+    },
+    {
       "files": ["scripts/**/*.ts", "remotion.config.ts"],
       "excludeFiles": ["**/*.test.ts"],
       "rules": {
@@ -208,6 +227,11 @@
     "effecttsgo/type-union-to-schema-union": "error",
     "effecttsgo/unknown-in-effect-catch": "error",
     "effecttsgo/unnecessary-arrow-block": "error",
+    "effecttsgo/instance-of-schema": "error",
+    "effecttsgo/schema-sync": "error",
+    "effecttsgo/new-promise": "error",
+    "effecttsgo/prefer-effect-number": "error",
+    "effecttsgo/prefer-effect-record": "error",
 
     "typescript/use-unknown-in-catch-callback-variable": "error",
     "typescript/no-invalid-void-type": "error",

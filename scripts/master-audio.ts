@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Record, Schema } from "effect";
 
 import { decode, fail, io, move, run, spawn } from "./io";
 
@@ -42,12 +42,12 @@ export const masterAudio = Effect.fnUntraced(function* (path: string) {
     offset: measured["target_offset"],
   };
   if (
-    Object.values(parameters).some((value) => !Number.isFinite(Number(value)))
+    Record.values(parameters).some((value) => !Number.isFinite(Number(value)))
   )
     return yield* fail("Audio loudness measurements are invalid");
   const filter = [
     target,
-    ...Object.entries(parameters).map(([key, value]) => `${key}=${value}`),
+    ...Record.toEntries(parameters).map(([key, value]) => `${key}=${value}`),
     "linear=true",
   ].join(":");
   const temporary = path.replace(/\.mp4$/u, ".master.tmp.mp4");

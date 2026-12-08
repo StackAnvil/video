@@ -9,7 +9,7 @@ import {
   renderMedia,
   renderStill,
 } from "@remotion/renderer";
-import { Effect } from "effect";
+import { Effect, Number as Num } from "effect";
 
 import {
   samplerShots,
@@ -56,7 +56,7 @@ const program = Effect.gen(function* () {
       SAMPLER_FRAMES - 31,
       SAMPLER_FRAMES - 1,
     ]),
-  ].toSorted((a, b) => a - b);
+  ].toSorted(Num.Order);
   const browser = yield* Effect.acquireRelease(
     io("Open the render browser", () => openBrowser("chrome")),
     (opened) =>
