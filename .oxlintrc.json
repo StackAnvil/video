@@ -52,15 +52,6 @@
       }
     },
     {
-      // The pinned Effect version exposes its HTTP client under its unstable API.
-      "files": [
-        "scripts/elevenlabs.ts",
-        "scripts/elevenlabs.test.ts",
-        "scripts/produce.ts"
-      ],
-      "rules": { "effecttsgo/unstable-api-usage": "off" }
-    },
-    {
       // Tests may build promises directly to control async timing.
       "files": ["**/*.test.ts"],
       "rules": { "effecttsgo/new-promise": "off" }
@@ -409,6 +400,8 @@
     "promise/param-names": "error",
     "eslint/func-name-matching": "error",
     "typescript/parameter-properties": "error",
-    "import/extensions": "error"
+    "import/extensions": "error",
+    // Unstable Effect modules such as effect/http are allowed. HTTP goes through HttpClient.
+    "effecttsgo/unstable-api-usage": "off"
   }
 }
