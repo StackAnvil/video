@@ -125,6 +125,13 @@
       "rules": {
         "effecttsgo/node-builtin-import": "off"
       }
+    },
+    {
+      "files": ["scripts/io.ts"],
+      // AGENTS.md requires each script to run its program once through main(program), which starts the Effect boundary.
+      "rules": {
+        "eslint/no-restricted-properties": "off"
+      }
     }
   ]
 }
