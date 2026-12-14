@@ -149,10 +149,12 @@ export const save = Effect.fnUntraced(function* (production: Production) {
   yield* move(temporary, manifest);
 });
 export const hash = (path: string) =>
-  io(`Hash ${path}`, async () =>
-    new Bun.CryptoHasher("sha256")
-      .update(new Uint8Array(await Bun.file(path).arrayBuffer()))
-      .digest("hex"),
+  io(`Hash ${path}`, () => Bun.file(path).arrayBuffer()).pipe(
+    Effect.map((bytes) =>
+      new Bun.CryptoHasher("sha256")
+        .update(new Uint8Array(bytes))
+        .digest("hex"),
+    ),
   );
 
 /** Starts a process that is killed if the scope closes before it exits. */
