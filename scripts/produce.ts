@@ -371,4 +371,4 @@ const program = Effect.gen(function* () {
 }).pipe(Effect.scoped);
 
 // oxlint-disable-next-line effecttsgo/strict-effect-provide -- This is the production script entry point.
-await main(program.pipe(Effect.provide(FetchHttpClient.layer)));
+main(program.pipe(Effect.provide(FetchHttpClient.layer)));

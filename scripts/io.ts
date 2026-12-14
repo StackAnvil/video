@@ -3,7 +3,8 @@ import { mkdir, rename } from "node:fs/promises";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Resolve local paths with the host platform semantics.
 import { resolve } from "node:path";
 
-import { Effect, Schema } from "effect";
+import { runMain } from "@effect/platform-bun/BunRuntime";
+import { Cause, Effect, Schema } from "effect";
 
 import { emptyProduction, type Production } from "../src/production";
 
@@ -47,9 +48,13 @@ export const io = <A>(
 export const fail = (message: string) =>
   Effect.fail(ToolError.make({ message }));
 
-/** Runs a script at the edge and reports typed failures without a stack. */
-export const main = (program: Effect.Effect<unknown, ToolError>) =>
-  Effect.runPromise(
+/**
+ * Runs a script at the edge and reports typed failures without a stack.
+ * Defects go to stderr. SIGINT and SIGTERM interrupt the program, so scoped
+ * processes stop before it exits.
+ */
+export const main = (program: Effect.Effect<unknown, ToolError>): void => {
+  runMain(
     program.pipe(
       Effect.catchTag("ToolError", (error) =>
         Effect.sync(() => {
@@ -57,8 +62,15 @@ export const main = (program: Effect.Effect<unknown, ToolError>) =>
           process.exitCode = 1;
         }),
       ),
+      Effect.tapCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.void
+          : Effect.sync(() => process.stderr.write(`${Cause.pretty(cause)}\n`)),
+      ),
     ),
+    { disableErrorReporting: true },
   );
+};
 
 /** Decodes unknown input and turns schema issues into a ToolError. */
 export const decode =

@@ -114,4 +114,4 @@ const program = Effect.gen(function* () {
   return yield* Effect.void;
 }).pipe(Effect.scoped);
 
-await main(program);
+main(program);

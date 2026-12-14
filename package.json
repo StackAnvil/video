@@ -20,6 +20,7 @@
     "remotion": "4.0.534"
   },
   "devDependencies": {
+    "@effect/platform-bun": "4.1.4",
     "@effect/tsgo": "0.76.0",
     "@remotion/eslint-plugin": "4.0.540",
     "@types/bun": "^1.4.2",
