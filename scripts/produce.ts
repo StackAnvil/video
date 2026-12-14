@@ -1,6 +1,3 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Resolve local paths with the host platform semantics.
-import { resolve, isAbsolute, relative } from "node:path";
-
 import { bundle } from "@remotion/bundler";
 import type { Caption } from "@remotion/captions";
 import {
@@ -8,8 +5,7 @@ import {
   renderStill,
   selectComposition,
 } from "@remotion/renderer";
-import { DateTime, Effect, Record } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { DateTime, Effect, Path, Record } from "effect";
 
 import {
   FPS,
@@ -38,7 +34,7 @@ import {
   main,
   mediaDuration,
   move,
-  root,
+  projectPath,
   run,
   save,
   spawn,
@@ -56,10 +52,12 @@ const verify = Effect.fnUntraced(function* (edition: Edition = "landscape") {
     ...Record.values(production.voices),
     ...(production.music !== undefined ? [production.music] : []),
   ];
+  const paths = yield* Path.Path;
+  const media = yield* projectPath("public/media");
   for (const asset of assets) {
-    const path = resolve(root, "public", asset.file);
-    const location = relative(resolve(root, "public/media"), path);
-    if (isAbsolute(location) || location.startsWith("..")) {
+    const path = yield* projectPath("public", asset.file);
+    const location = paths.relative(media, path);
+    if (paths.isAbsolute(location) || location.startsWith("..")) {
       failures.push(`Media path outside public/media: ${asset.file}`);
       continue;
     }
@@ -98,13 +96,13 @@ const footage = Effect.fnUntraced(function* (args: string[]) {
     seconds <= 0
   )
     return yield* fail("Invalid clip range");
-  const input = resolve(source);
+  const input = (yield* Path.Path).resolve(source);
   if (start + seconds > (yield* mediaDuration(input)) + 0.03)
     return yield* fail("Clip range exceeds source duration");
   const production = yield* load();
   yield* directory("public/media/footage");
   const file = `media/footage/${id}.mp4`;
-  const output = resolve(root, "public", file);
+  const output = yield* projectPath("public", file);
   const temporary = output.replace(/\.mp4$/u, ".tmp.mp4");
   yield* run([
     "ffmpeg",
@@ -163,10 +161,11 @@ const exportCaptionsAndMetadata = Effect.fnUntraced(function* (
         endMs: caption.endMs + ((start + VOICE_DELAY) / FPS) * 1000,
       })),
   );
-  yield* write(resolve(root, `out/${prefix}.srt`), subtitles(captions));
-  yield* write(resolve(root, `out/${prefix}.vtt`), subtitles(captions, true));
+  const output = yield* projectPath(`out/${prefix}`);
+  yield* write(`${output}.srt`, subtitles(captions));
+  yield* write(`${output}.vtt`, subtitles(captions, true));
   const captionsJson = yield* encodeIndentedJson(captions);
-  yield* write(resolve(root, `out/${prefix}.captions.json`), captionsJson);
+  yield* write(`${output}.captions.json`, captionsJson);
   const metadata = publishing[edition];
   const chapterText = chapters(production, edition)
     .map(
@@ -174,23 +173,24 @@ const exportCaptionsAndMetadata = Effect.fnUntraced(function* (
         `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")} ${title}`,
     )
     .join("\n");
+  const description = yield* projectPath(
+    edition === "vertical"
+      ? "out/social-description.txt"
+      : "out/youtube-description.txt",
+  );
   yield* write(
-    resolve(
-      root,
-      edition === "vertical"
-        ? "out/social-description.txt"
-        : "out/youtube-description.txt",
-    ),
+    description,
     `${metadata.title}\n\n${metadata.intro}\n\nGet StackAnvil\nPlayer guide: https://stackanvil.pistonmaster.net/getting-started/\nWebsite: https://stackanvil.pistonmaster.net/\nFabric add-on on CurseForge: https://www.curseforge.com/minecraft/mc-mods/stackanvil-bedrock-addon-for-viafabricplus\nMatching ViaFabricPlus and add-on release: https://github.com/StackAnvil/patches/releases/latest\n\nHelp and bug reports\nDiscord: https://pistonmaster.net/discord\nGitHub issues: https://github.com/StackAnvil/patches/issues\nInclude your Minecraft and mod versions, server, steps to reproduce, expected result and what happened. Remove private account details from screenshots and logs.\n\n${edition === "landscape" ? `Chapters\n${chapterText}` : "#Minecraft #StackAnvil #Bedrock #JavaEdition"}\n\nStackAnvil is experimental. Compatibility varies by server and game version, and some resource packs have rendering limitations. B is the default emote key and can be rebound in Controls. Independent project, not an official Minecraft or ViaVersion release. Built on ViaFabricPlus and ViaBedrock.\nAI narration: ElevenLabs Liam, Eleven v4. Script rewritten with Claude Opus 5.5 at high effort. Music: ${production.music?.license ?? "No music supplied"}.\nMinecraft gameplay: https://www.minecraft.net/en-us/usage-guidelines\n`,
   );
 });
 
-const bundleVideo = io("Bundle the Remotion project", () =>
-  bundle({
-    entryPoint: resolve(root, "src/index.ts"),
-    publicDir: resolve(root, "public"),
-  }),
-);
+const bundleVideo = Effect.gen(function* () {
+  const entryPoint = yield* projectPath("src/index.ts");
+  const publicDir = yield* projectPath("public");
+  return yield* io("Bundle the Remotion project", () =>
+    bundle({ entryPoint, publicDir }),
+  );
+});
 
 const thumbnail = Effect.fnUntraced(function* (
   production: VideoProps["production"],
@@ -217,7 +217,8 @@ const thumbnail = Effect.fnUntraced(function* (
   for (const [scale, output] of [
     [1, `out/${name}.jpg`],
     [1 / 12, `out/review/${name}-mobile.jpg`],
-  ] as const)
+  ] as const) {
+    const location = yield* projectPath(output);
     yield* io(`Render ${output}`, () =>
       renderStill({
         serveUrl: url,
@@ -227,9 +228,10 @@ const thumbnail = Effect.fnUntraced(function* (
         imageFormat: "jpeg",
         jpegQuality: 90,
         scale,
-        output: resolve(root, output),
+        output: location,
       }),
     );
+  }
   return yield* Effect.void;
 });
 
@@ -260,25 +262,28 @@ const render = Effect.fnUntraced(function* (
         ["start", start + 1],
         ["middle", start + Math.floor(frames / 2)],
         ["end", start + frames - 1],
-      ] as const)
+      ] as const) {
+        const output = yield* projectPath(
+          `out/review/${scene.id}-${label}.png`,
+        );
         yield* io(`Render ${scene.id} ${label} frame`, () =>
           renderStill({
             serveUrl,
             composition,
             inputProps,
             frame,
-            output: resolve(root, `out/review/${scene.id}-${label}.png`),
+            output,
             scale: 0.5,
           }),
         );
+      }
     }
     if (production.clips["galaxite-actors"]?.reviewed === true)
       yield* thumbnail(production, edition, serveUrl);
     process.stdout.write("Scene and transition frames: out/review\n");
   } else {
     let last = -1;
-    const outputLocation = resolve(
-      root,
+    const outputLocation = yield* projectPath(
       `out/showcase${edition === "vertical" ? "-vertical" : ""}${mode === "preview" ? "-preview" : ""}.mp4`,
     );
     yield* io("Render the video", () =>
@@ -331,7 +336,8 @@ const program = Effect.gen(function* () {
     const production = yield* load();
     const clip = id === undefined ? undefined : production.clips[id];
     if (clip === undefined) return yield* fail("Unknown clip");
-    if ((yield* hash(resolve(root, "public", clip.file))) !== clip.sha256)
+    const path = yield* projectPath("public", clip.file);
+    if ((yield* hash(path)) !== clip.sha256)
       return yield* fail("Footage changed since import");
     clip.reviewed = true;
     yield* save(production);
@@ -342,7 +348,7 @@ const program = Effect.gen(function* () {
     return yield* render(command, edition);
   if (command === "studio") {
     yield* directory(".cache");
-    const path = resolve(root, ".cache/studio-props.json");
+    const path = yield* projectPath(".cache/studio-props.json");
     const production = yield* load();
     const props = yield* encodeJson({
       production,
@@ -370,5 +376,4 @@ const program = Effect.gen(function* () {
   );
 }).pipe(Effect.scoped);
 
-// oxlint-disable-next-line effecttsgo/strict-effect-provide -- This is the production script entry point.
-main(program.pipe(Effect.provide(FetchHttpClient.layer)));
+main(program);

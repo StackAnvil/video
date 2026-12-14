@@ -1,6 +1,3 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Resolve local paths with the host platform semantics.
-import { resolve } from "node:path";
-
 import { Effect, Option, Schema } from "effect";
 
 import { scenes, shortScenes } from "../src/config";
@@ -17,7 +14,7 @@ import {
   mediaDuration,
   readJson,
   reason,
-  root,
+  projectPath,
   run,
   save,
   ToolError,
@@ -81,7 +78,7 @@ export const voiceover = Effect.fnUntraced(function* (
       ending: "long-pause-with-decoded-tail",
       format: "mp3_44100_128",
     });
-    const cache = resolve(root, `.cache/voiceover/${scene.id}.json`);
+    const cache = yield* projectPath(`.cache/voiceover/${scene.id}.json`);
     const cached = yield* cachedDialogue(cache, signature);
     const result = Option.isSome(cached)
       ? yield* decode(Dialogue, `Narration cache for ${scene.id}`)(cached.value)
@@ -137,8 +134,8 @@ export const voiceover = Effect.fnUntraced(function* (
     for (const caption of captions)
       caption.text = caption.text.replaceAll("Stack Anvil", "StackAnvil");
     const file = `media/voiceover/${scene.id}.wav`;
-    const path = resolve(root, "public", file);
-    const source = resolve(root, `.cache/voiceover/${scene.id}.mp3`);
+    const path = yield* projectPath("public", file);
+    const source = yield* projectPath(`.cache/voiceover/${scene.id}.mp3`);
     yield* write(source, Buffer.from(result.audio_base64, "base64"));
     yield* run([
       "ffmpeg",

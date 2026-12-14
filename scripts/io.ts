@@ -1,10 +1,7 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Native filesystem operations are wrapped at the I/O boundary.
-import { mkdir, rename } from "node:fs/promises";
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Resolve local paths with the host platform semantics.
-import { resolve } from "node:path";
-
 import { runMain } from "@effect/platform-bun/BunRuntime";
-import { Cause, Effect, Schema } from "effect";
+import * as BunServices from "@effect/platform-bun/BunServices";
+import { Cause, Effect, FileSystem, Layer, Path, Schema } from "effect";
+import { FetchHttpClient, type HttpClient } from "effect/http";
 
 import { emptyProduction, type Production } from "../src/production";
 
@@ -48,14 +45,28 @@ export const io = <A>(
 export const fail = (message: string) =>
   Effect.fail(ToolError.make({ message }));
 
+/** The Bun file system, path and process services and the fetch HTTP client for scripts. */
+export const scriptLayer = Layer.merge(
+  BunServices.layer,
+  FetchHttpClient.layer,
+);
+
 /**
- * Runs a script at the edge and reports typed failures without a stack.
- * Defects go to stderr. SIGINT and SIGTERM interrupt the program, so scoped
- * processes stop before it exits.
+ * Runs a script at the edge with `scriptLayer` and reports typed failures
+ * without a stack. Defects go to stderr. SIGINT and SIGTERM interrupt the
+ * program, so scoped processes stop before it exits.
  */
-export const main = (program: Effect.Effect<unknown, ToolError>): void => {
+export const main = (
+  program: Effect.Effect<
+    unknown,
+    ToolError,
+    BunServices.BunServices | HttpClient.HttpClient
+  >,
+): void => {
   runMain(
     program.pipe(
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- main is the single entry point of every script, so it provides scriptLayer once for the whole program.
+      Effect.provide(scriptLayer),
       Effect.catchTag("ToolError", (error) =>
         Effect.sync(() => {
           process.stderr.write(`${error.message}\n`);
@@ -135,8 +146,14 @@ export const decodeProduction = (
 ): Effect.Effect<Production, ToolError> =>
   decode(ProductionManifest, "production.local.json is malformed")(input);
 
-export const root = resolve(import.meta.dirname, "..");
-const manifest = resolve(root, "production.local.json");
+/** Resolves path segments against the project directory, one level above `scripts/`. */
+export const projectPath = Effect.fnUntraced(function* (
+  ...segments: readonly string[]
+) {
+  const path = yield* Path.Path;
+  return path.resolve(import.meta.dirname, "..", ...segments);
+});
+const manifest = projectPath("production.local.json");
 
 export const exists = (path: string) =>
   io(`Check ${path}`, () => Bun.file(path).exists());
@@ -146,19 +163,34 @@ export const write = (
   path: string,
   data: string | Uint8Array | ArrayBuffer | Buffer,
 ) => io(`Write ${path}`, () => Bun.write(path, data));
+/** Maps a platform failure to a ToolError that names the operation. */
+const platformFailure =
+  (label: string) =>
+  <A, E extends Error, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.mapError((cause) =>
+        ToolError.make({ message: `${label}: ${cause.message}`, cause }),
+      ),
+    );
+
 export const move = (from: string, to: string) =>
-  io(`Move ${from}`, () => rename(from, to));
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    return yield* fs.rename(from, to);
+  }).pipe(platformFailure(`Move ${from}`));
 
 export const load = Effect.fnUntraced(function* () {
-  if (!(yield* exists(manifest))) return structuredClone(emptyProduction);
-  const input = yield* readJson(manifest);
+  const path = yield* manifest;
+  if (!(yield* exists(path))) return structuredClone(emptyProduction);
+  const input = yield* readJson(path);
   return yield* decodeProduction(input);
 });
 export const save = Effect.fnUntraced(function* (production: Production) {
-  const temporary = `${manifest}.tmp`;
+  const path = yield* manifest;
+  const temporary = `${path}.tmp`;
   const text = yield* encodeIndentedJson(production);
   yield* write(temporary, `${text}\n`);
-  yield* move(temporary, manifest);
+  yield* move(temporary, path);
 });
 export const hash = (path: string) =>
   io(`Hash ${path}`, () => Bun.file(path).arrayBuffer()).pipe(
@@ -178,14 +210,18 @@ export const spawn = <
   options: Bun.Spawn.SpawnOptions<"ignore", Out, Err> = {},
 ) =>
   Effect.acquireRelease(
-    Effect.try({
-      try: () => Bun.spawn(command, { cwd: root, ...options }),
-      catch: (cause) =>
-        ToolError.make({
-          message: `Cannot start ${command[0]}: ${reason(cause)}`,
-          cause,
+    projectPath().pipe(
+      Effect.flatMap((root) =>
+        Effect.try({
+          try: () => Bun.spawn(command, { cwd: root, ...options }),
+          catch: (cause) =>
+            ToolError.make({
+              message: `Cannot start ${command[0]}: ${reason(cause)}`,
+              cause,
+            }),
         }),
-    }),
+      ),
+    ),
     (child) =>
       Effect.sync(() => {
         if (child.exitCode === null) child.kill();
@@ -225,5 +261,15 @@ export const mediaDuration = Effect.fnUntraced(function* (path: string) {
     return yield* fail("Invalid media duration");
   return result;
 });
+const createDirectory = (path: string, label: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    return yield* fs.makeDirectory(path, { recursive: true });
+  }).pipe(platformFailure(`Create ${label}`));
+/** Creates an absolute or cwd-relative directory and its parents. */
+export const makeDirectory = (path: string) => createDirectory(path, path);
+/** Creates a project-relative directory and its parents. */
 export const directory = (path: string) =>
-  io(`Create ${path}`, () => mkdir(resolve(root, path), { recursive: true }));
+  projectPath(path).pipe(
+    Effect.flatMap((resolved) => createDirectory(resolved, path)),
+  );

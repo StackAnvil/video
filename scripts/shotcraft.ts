@@ -1,21 +1,16 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Native filesystem operations are wrapped at the I/O boundary.
-import { mkdir } from "node:fs/promises";
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Resolve local paths with the host platform semantics.
-import { resolve } from "node:path";
-
 import {
   getCompositions,
   openBrowser,
   renderMedia,
   renderStill,
 } from "@remotion/renderer";
-import { Effect, Number as Num } from "effect";
+import { Effect, Number as Num, Path } from "effect";
 
 import {
   samplerShots,
   SAMPLER_FRAMES,
 } from "../src/components/shotcraft/timing";
-import { fail, io, main, spawn } from "./io";
+import { fail, io, main, makeDirectory, spawn } from "./io";
 
 const program = Effect.gen(function* () {
   const [command, edition] = process.argv.slice(2);
@@ -29,9 +24,10 @@ const program = Effect.gen(function* () {
     return yield* fail(
       "Usage: bun scripts/shotcraft.ts <inspect|render> [landscape|vertical]",
     );
-  const output = resolve("out/shotcraft");
-  const bundle = resolve(output, "bundle");
-  yield* io(`Create ${output}`, () => mkdir(output, { recursive: true }));
+  const path = yield* Path.Path;
+  const output = path.resolve("out/shotcraft");
+  const bundle = path.resolve(output, "bundle");
+  yield* makeDirectory(output);
   const child = yield* spawn(
     ["bunx", "remotion", "bundle", "src/index.ts", `--out-dir=${bundle}`],
     { cwd: process.cwd(), stdout: "inherit", stderr: "inherit" },
@@ -72,10 +68,8 @@ const program = Effect.gen(function* () {
     if (composition === undefined)
       return yield* fail(`Missing composition: ${id}`);
     if (command === "inspect") {
-      const directory = resolve(output, "qa");
-      yield* io(`Create ${directory}`, () =>
-        mkdir(directory, { recursive: true }),
-      );
+      const directory = path.resolve(output, "qa");
+      yield* makeDirectory(directory);
       for (const frame of frames) {
         yield* io(`Render ${id} frame ${frame}`, () =>
           renderStill({
@@ -83,7 +77,7 @@ const program = Effect.gen(function* () {
             composition,
             puppeteerInstance: browser,
             frame,
-            output: resolve(
+            output: path.resolve(
               directory,
               `${id}-${String(frame).padStart(3, "0")}.png`,
             ),
@@ -94,7 +88,7 @@ const program = Effect.gen(function* () {
         process.stdout.write(`${id}: frame ${frame}\n`);
       }
     } else {
-      const file = resolve(output, `${id}.mp4`);
+      const file = path.resolve(output, `${id}.mp4`);
       yield* io(`Render ${id}`, () =>
         renderMedia({
           serveUrl: bundle,
