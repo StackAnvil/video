@@ -52,20 +52,6 @@
       }
     },
     {
-      // Tests and config files run at synchronous top-level boundaries. The Effect programs
-      // in scripts/ are the application here, so the rule stays on for them.
-      "files": ["**/*.test.ts", "*.config.ts"],
-      "rules": { "effecttsgo/schema-sync": "off" }
-    },
-    {
-      // AGENTS.md keeps src/ and the React compositions free of Effect.
-      "files": ["src/**"],
-      "rules": {
-        "effecttsgo/prefer-effect-number": "off",
-        "effecttsgo/prefer-effect-record": "off"
-      }
-    },
-    {
       "files": ["scripts/**/*.ts", "remotion.config.ts"],
       "excludeFiles": ["**/*.test.ts"],
       "rules": {
