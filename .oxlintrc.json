@@ -52,11 +52,6 @@
       }
     },
     {
-      // Tests may build promises directly to control async timing.
-      "files": ["**/*.test.ts"],
-      "rules": { "effecttsgo/new-promise": "off" }
-    },
-    {
       // Tests and config files run at synchronous top-level boundaries. The Effect programs
       // in scripts/ are the application here, so the rule stays on for them.
       "files": ["**/*.test.ts", "*.config.ts"],

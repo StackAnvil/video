@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn } from "bun:test";
 
-import { ConfigProvider, Effect } from "effect";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import { ConfigProvider, Effect, Layer } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
 
 import { required } from "../src/required";
 import { effectTest } from "../tests/effect-test";
@@ -34,6 +34,21 @@ const failure = (env: Record<string, string>, input = request) =>
 afterEach(() => {
   spyOn(globalThis, "fetch").mockRestore();
 });
+
+// A client that never answers and records when the timeout interrupts the request.
+let interrupted = false;
+const hangingClient = Layer.succeed(
+  HttpClient.HttpClient,
+  HttpClient.make(() =>
+    Effect.never.pipe(
+      Effect.onInterrupt(() =>
+        Effect.sync(() => {
+          interrupted = true;
+        }),
+      ),
+    ),
+  ),
+);
 
 describe("settings", () => {
   effectTest(
@@ -100,27 +115,16 @@ describe("ElevenLabs requests", () => {
     { layer: FetchHttpClient.layer },
   );
   effectTest(
-    "abort a request that exceeds the timeout",
+    "interrupt a request that exceeds the timeout",
     () =>
       Effect.gen(function* () {
-        let aborted = false;
-        const hanging = (_input: RequestInfo | URL, init?: RequestInit) =>
-          new Promise<Response>((_resolve, reject) => {
-            init?.signal?.addEventListener("abort", () => {
-              aborted = true;
-              reject(new Error("aborted"));
-            });
-          });
-        spyOn(globalThis, "fetch").mockImplementation(
-          Object.assign(hanging, { preconnect: globalThis.fetch.preconnect }),
-        );
         const message = yield* failure(
           { ELEVENLABS_API_KEY: "secret" },
           { ...request, timeoutSeconds: 0.01 },
         );
         expect(message).toBe("ElevenLabs music request timed out after 0.01s");
-        expect(aborted).toBe(true);
+        expect(interrupted).toBe(true);
       }),
-    { layer: FetchHttpClient.layer },
+    { layer: hangingClient },
   );
 });
