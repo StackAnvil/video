@@ -53,7 +53,6 @@
     },
     {
       "files": ["scripts/**/*.ts", "remotion.config.ts"],
-      "excludeFiles": ["**/*.test.ts"],
       "rules": {
         "effecttsgo/global-date": "error",
         "effecttsgo/global-json": "error",
