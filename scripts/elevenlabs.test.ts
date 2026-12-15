@@ -3,7 +3,6 @@ import { afterEach, describe, expect, spyOn } from "bun:test";
 import { ConfigProvider, Effect, Layer } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 
-import { required } from "../src/required";
 import { effectTest } from "../tests/effect-test";
 import { elevenLabs, setting, type ElevenLabsRequest } from "./elevenlabs";
 
@@ -94,7 +93,8 @@ describe("ElevenLabs requests", () => {
         );
         expect(new TextDecoder().decode(response.bytes)).toBe("audio");
         expect(response.headers.get("song-id")).toBe("song-1");
-        const [url, init] = required(fetch.mock.calls[0], "fetch call");
+        expect(fetch).toHaveBeenCalledTimes(1);
+        const [url, init] = fetch.mock.calls[0] ?? [];
         expect(url).toEqual(
           new URL("https://api.elevenlabs.io/v1/music?output_format=auto"),
         );

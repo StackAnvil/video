@@ -123,14 +123,14 @@ export const voiceover = Effect.fnUntraced(function* (
     for (const tag of spoken.matchAll(/\[[^\]]+\]/gu))
       for (let i = tag.index; i < tag.index + tag[0].length; i++)
         characters[i] = " ";
-    const captions = yield* Effect.try({
-      try: () => alignedCaptions({ ...alignment, characters }),
-      catch: (cause) =>
+    const captions = yield* alignedCaptions({ ...alignment, characters }).pipe(
+      Effect.mapError((cause) =>
         ToolError.make({
           message: `Invalid alignment for ${scene.id}: ${reason(cause)}`,
           cause,
         }),
-    });
+      ),
+    );
     for (const caption of captions)
       caption.text = caption.text.replaceAll("Stack Anvil", "StackAnvil");
     const file = `media/voiceover/${scene.id}.wav`;

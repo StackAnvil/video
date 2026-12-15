@@ -36,7 +36,10 @@
     "browser": true,
     "node": true
   },
+  // lint/effect-native.mjs is the shared effect-native Oxlint plugin. Oxlint loads it as
+  // plain JavaScript with an untyped plugin API, so the type-aware rules here cannot check it.
   "ignorePatterns": [
+    "lint/effect-native.mjs",
     ".cache/**",
     "out/**",
     "build/**",

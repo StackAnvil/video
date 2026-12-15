@@ -9,7 +9,6 @@ import {
   type Edition,
 } from "./config";
 import { publishing } from "./publishing";
-import { required } from "./required";
 
 export interface Focus {
   x: number;
@@ -71,11 +70,11 @@ export function duration(
   production: Production,
   edition: Edition = "landscape",
 ) {
-  const last = required(
-    timeline(production, edition).at(-1),
-    `${edition} scene`,
+  // The last scene ends the video.
+  return timeline(production, edition).reduce(
+    (_, entry) => entry.start + entry.frames,
+    0,
   );
-  return last.start + last.frames;
 }
 export function chapters(
   production: Production,
@@ -98,21 +97,13 @@ export function readiness(
   edition: Edition = "landscape",
 ) {
   const failures: string[] = [];
-  const entries = timeline(production, edition);
-  for (const scene of scenesFor(edition)) {
+  for (const { scene, frames } of timeline(production, edition)) {
     if ("clip" in scene) {
       const clip = production.clips[scene.clip];
       if (clip === undefined) failures.push(`Missing footage: ${scene.clip}`);
       else if (!clip.reviewed)
         failures.push(`Unreviewed footage: ${scene.clip}`);
-      else if (
-        clip.duration <
-        required(
-          entries.find((entry) => entry.scene.id === scene.id),
-          `timeline entry for ${scene.id}`,
-        ).frames /
-          FPS
-      )
+      else if (clip.duration < frames / FPS)
         failures.push(`Footage too short: ${scene.clip}`);
     }
     const voice = production.voices[scene.id];
