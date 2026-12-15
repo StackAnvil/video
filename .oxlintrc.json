@@ -71,6 +71,9 @@
     }
   ],
   "rules": {
+    "unicorn/no-useless-switch-case": "error",
+    "effect-native/require-disable-reason": "error",
+    "effect-native/no-fallible-promise": "error",
     // Effect code runs at the runtime boundary only. The Effect lint pass uses the same list.
     "eslint/no-restricted-properties": [
       "error",
