@@ -52,7 +52,7 @@
     "typecheck": "tsrs --noEmit",
     "test": "bun test",
     "knip": "knip",
-    "lint:effect": "bun check-effect.ts",
+    "lint:effect": "oxlint --type-aware -c .oxlint-effect.json --deny-warnings .",
     "lint": "oxlint && bun run lint:effect",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
