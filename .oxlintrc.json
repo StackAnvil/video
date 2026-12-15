@@ -1,5 +1,6 @@
 {
   "jsPlugins": [
+    "./lint/effect-native.mjs",
     { "name": "react-hooks-js", "specifier": "eslint-plugin-react-hooks" },
     { "name": "@remotion", "specifier": "@remotion/eslint-plugin" }
   ],
@@ -156,7 +157,7 @@
     "import/no-mutable-exports": "error",
     "oxc/bad-bitwise-operator": "error",
     "oxc/no-const-enum": "error",
-    "promise/prefer-await-to-then": "error",
+    "effect-native/no-promise-chain": "error",
     "promise/prefer-catch": "error",
     "promise/spec-only": "error",
     "react/function-component-definition": "error",
