@@ -57,7 +57,7 @@ const program = Effect.gen(function* () {
     io("Open the render browser", () => openBrowser("chrome")),
     (opened) =>
       io("Close the render browser", () => opened.close({ silent: true })).pipe(
-        Effect.ignore,
+        Effect.catch(() => Effect.logDebug("Browser close failed")),
       ),
   );
   const compositions = yield* io("Read Shotcraft compositions", () =>

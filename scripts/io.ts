@@ -21,12 +21,20 @@ const encodeIndentedJsonText = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Unknown, { space: 2 }),
 );
 
-/** Encodes a value as JSON text. A value that JSON cannot represent is a defect. */
+/** Encodes a value as JSON text. Invalid input fails with a tool error. */
 export const encodeJson = (value: unknown) =>
-  encodeJsonText(value).pipe(Effect.orDie);
+  encodeJsonText(value).pipe(
+    Effect.mapError((cause) =>
+      ToolError.make({ message: "Could not encode JSON", cause }),
+    ),
+  );
 /** Encodes a value as JSON text indented by two spaces. */
 export const encodeIndentedJson = (value: unknown) =>
-  encodeIndentedJsonText(value).pipe(Effect.orDie);
+  encodeIndentedJsonText(value).pipe(
+    Effect.mapError((cause) =>
+      ToolError.make({ message: "Could not encode formatted JSON", cause }),
+    ),
+  );
 
 export const reason = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause);
