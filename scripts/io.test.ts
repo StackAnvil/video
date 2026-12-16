@@ -30,13 +30,13 @@ describe("process helpers", () => {
     { layer: scriptLayer },
   );
   effectTest(
-    "run reports the exit failure with stderr",
+    "run reports the exit code without child output",
     () =>
       Effect.gen(function* () {
         const message = yield* failure(
-          run(["sh", "-c", "echo broken >&2; exit 3"]),
+          run(["sh", "-c", "echo private-marker >&2; exit 3"]),
         );
-        expect(message).toStartWith("sh failed: broken");
+        expect(message).toBe("sh exited with status 3");
       }),
     { layer: scriptLayer },
   );
