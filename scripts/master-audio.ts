@@ -24,8 +24,12 @@ export const masterAudio = Effect.fnUntraced(function* (path: string) {
     ],
     { stdout: "ignore", stderr: "pipe" },
   );
-  const [stderr, code] = yield* io("Audio loudness analysis", () =>
-    Promise.all([new Response(analysis.stderr).text(), analysis.exited]),
+  const [stderr, code] = yield* Effect.all(
+    [
+      io("Audio loudness analysis", () => new Response(analysis.stderr).text()),
+      io("Audio loudness analysis", () => analysis.exited),
+    ],
+    { concurrency: "unbounded" },
   );
   const report = /\{[^{}]+\}/u.exec(stderr)?.[0];
   if (code !== 0 || report === undefined)

@@ -241,12 +241,13 @@ export const run = Effect.fnUntraced(function* (
   command: [string, ...string[]],
 ) {
   const child = yield* spawn(command, { stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr, code] = yield* io(command[0], () =>
-    Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ]),
+  const [stdout, stderr, code] = yield* Effect.all(
+    [
+      io(command[0], () => new Response(child.stdout).text()),
+      io(command[0], () => new Response(child.stderr).text()),
+      io(command[0], () => child.exited),
+    ],
+    { concurrency: "unbounded" },
   );
   if (code !== 0)
     return yield* fail(`${command[0]} failed: ${stderr.slice(-1500)}`);
