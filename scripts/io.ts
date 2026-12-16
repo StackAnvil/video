@@ -4,6 +4,7 @@ import { Cause, Effect, FileSystem, Layer, Path, Schema } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 
 import { emptyProduction, type Production } from "../src/production";
+import { stopChild } from "./stop-child";
 
 // oxlint-disable-next-line unicorn/throw-new-error -- Schema.TaggedError is a class factory.
 export class ToolError extends Schema.TaggedError<
@@ -230,10 +231,7 @@ export const spawn = <
         }),
       ),
     ),
-    (child) =>
-      Effect.sync(() => {
-        if (child.exitCode === null) child.kill();
-      }),
+    stopChild,
   );
 
 /** Runs a command and returns its trimmed stdout. */
